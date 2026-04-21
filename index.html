@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CPTC Program Expo Survey</title>
+  <style>
+    :root {
+      --purple: #5a2d82;
+      --green: #b7d300;
+      --gold: #f2c94c;
+      --text: #222;
+      --bg: #f7f7fb;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: linear-gradient(180deg, #ffffff 0%, var(--bg) 100%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .card {
+      width: min(900px, 100%);
+      background: white;
+      border-radius: 28px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.12);
+      padding: 40px 32px;
+      text-align: center;
+      border-top: 10px solid var(--green);
+    }
+
+    .brand {
+      color: var(--purple);
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      font-size: 18px;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      color: var(--purple);
+      font-size: clamp(28px, 4vw, 46px);
+      line-height: 1.1;
+    }
+
+    .sub {
+      margin: 0 0 32px;
+      font-size: clamp(16px, 2vw, 22px);
+      color: #555;
+    }
+
+    .faces {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+
+    .star-btn {
+      border: none;
+      background: #fafafa;
+      border-radius: 20px;
+      padding: 16px 12px;
+      width: 140px;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+    }
+
+    .star-btn:hover,
+    .star-btn:focus-visible {
+      transform: translateY(-4px);
+      background: #fffdf3;
+      box-shadow: 0 12px 26px rgba(0,0,0,0.14);
+      outline: 3px solid rgba(183, 211, 0, 0.35);
+    }
+
+    .emoji-face {
+      font-size: 52px;
+      line-height: 1;
+      margin-bottom: 10px;
+    }
+
+    .label {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--purple);
+    }
+
+    .hint {
+      color: #666;
+      font-size: 15px;
+      margin-top: 8px;
+    }
+
+    .thank-you {
+      display: none;
+      padding: 20px 0 8px;
+    }
+
+    .thank-you.show {
+      display: block;
+    }
+
+    .thank-you h2 {
+      color: var(--purple);
+      font-size: clamp(28px, 4vw, 44px);
+      margin: 0 0 10px;
+    }
+
+    .thank-you p {
+      color: #555;
+      font-size: clamp(18px, 2vw, 24px);
+      margin: 0;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .footer {
+      margin-top: 24px;
+      color: #777;
+      font-size: 14px;
+    }
+
+    @media (max-width: 700px) {
+      .card {
+        padding: 28px 20px;
+      }
+
+      .star-btn {
+        width: 100px;
+      }
+
+      .stars-line {
+        font-size: 30px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div id="surveyScreen">
+      <div class="brand">CPTC Program Expo</div>
+      <h1>What was your experience today?</h1>
+      <p class="sub">Tap an option below</p>
+
+      <div class="faces" id="starsContainer" aria-label="Survey rating options"></div>
+      <p class="hint">Your response is anonymous.</p>
+    </div>
+
+    <section class="thank-you" id="thankYouScreen" aria-live="polite">
+      <h2>Thank you!</h2>
+      <p>Your feedback has been recorded.</p>
+      <div class="footer">Restarting…</div>
+    </section>
+  </main>
+
+  <iframe name="formTarget" id="formTarget" style="display:none;"></iframe>
+
+  <script>
+    // CONFIG
+    const RESET_DELAY_MS = 2500;
+
+    // Optional: paste a webhook URL below if you want responses sent somewhere.
+    // Examples: Google Apps Script web app, Power Automate endpoint, Formspree, etc.
+    const WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbyTqx-3rZiWS47Y5oKqvdCQaj8jueQtQufxD8xqAksCXjCH4HOEl2Zk-Goct0CI2wS1gw/exec";
+
+    const ratingLabels = {
+      5: 'Very Positive',
+      4: 'Positive',
+      3: 'Neutral',
+      2: 'Negative',
+      1: 'Very Negative'
+    };
+
+    const ratingEmojis = {
+      5: '😄',
+      4: '🙂',
+      3: '😐',
+      2: '🙁',
+      1: '😢'
+    };
+
+    const starsContainer = document.getElementById('starsContainer');
+    const formTarget = document.getElementById('formTarget');
+    const surveyScreen = document.getElementById('surveyScreen');
+    const thankYouScreen = document.getElementById('thankYouScreen');
+
+    function buildButtons() {
+      starsContainer.innerHTML = '';
+
+      [1, 2, 3, 4, 5].forEach((rating) => {
+        const btn = document.createElement('button');
+        btn.className = 'star-btn';
+        btn.type = 'button';
+        btn.setAttribute('aria-label', `${rating} star rating: ${ratingLabels[rating]}`);
+        btn.innerHTML = `
+          <div class="emoji-face">${ratingEmojis[rating]}</div>
+          <div class="label">${ratingLabels[rating]}</div>
+        `;
+        btn.addEventListener('click', () => submitRating(rating));
+        starsContainer.appendChild(btn);
+      });
+    }
+
+    function submitRating(rating) {
+      const payload = {
+        event: 'CPTC Program Expo',
+        rating,
+        label: ratingLabels[rating],
+        timestamp: new Date().toISOString(),
+        userAgent: navigator.userAgent
+      };
+
+      const existing = JSON.parse(localStorage.getItem('cptc_program_expo_ratings') || '[]');
+      existing.push(payload);
+      localStorage.setItem('cptc_program_expo_ratings', JSON.stringify(existing));
+
+      if (WEBHOOK_URL) {
+        try {
+          const form = document.createElement('form');
+          form.method = 'POST';
+          form.action = WEBHOOK_URL;
+          form.target = 'formTarget';
+          form.style.display = 'none';
+
+          const input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = 'payload';
+          input.value = JSON.stringify(payload);
+          form.appendChild(input);
+
+          document.body.appendChild(form);
+          form.submit();
+          form.remove();
+        } catch (error) {
+          console.error('Webhook send failed. Response still saved locally.', error);
+        }
+      }
+
+      surveyScreen.classList.add('hidden');
+      thankYouScreen.classList.add('show');
+
+      setTimeout(resetSurvey, RESET_DELAY_MS);
+    }
+
+    function resetSurvey() {
+      thankYouScreen.classList.remove('show');
+      surveyScreen.classList.remove('hidden');
+    }
+
+    buildButtons();
+
+    // Helpful admin shortcut:
+    // Open dev tools console and run:
+    // JSON.parse(localStorage.getItem('cptc_program_expo_ratings') || '[]')
+    // to view saved responses.
+  
+    /*
+      GOOGLE SHEET SETUP
+
+      1. Create a Google Sheet.
+      2. Go to Extensions -> Apps Script.
+      3. Replace the default code with this:
+
+      function doPost(e) {
+        const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+        const raw = e.parameter.payload || '{}';
+        const data = JSON.parse(raw);
+        sheet.appendRow([
+          new Date(),
+          data.event || '',
+          data.rating || '',
+          data.label || '',
+          data.timestamp || '',
+          data.userAgent || ''
+        ]);
+        return ContentService
+          .createTextOutput(JSON.stringify({ success: true }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+
+      4. Click Deploy -> New deployment.
+      5. Type: Web app.
+      6. Execute as: Me.
+      7. Who has access: Anyone.
+      8. Deploy and copy the web app URL.
+      9. Paste that URL into WEBHOOK_URL above.
+    */
+  </script>
+</body>
+</html>
